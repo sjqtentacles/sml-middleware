@@ -2,7 +2,7 @@
 MLTON      ?= mlton
 BIN        := bin
 TEST_MLB   := test/sources.mlb
-EX_MLB     := examples/app.mlb
+EX_MLB     := examples/sources.mlb
 SRCS       := $(shell find lib -name '*.sml' -o -name '*.sig' -o -name '*.mlb') \
               $(wildcard test/*.sml) $(TEST_MLB)
 
@@ -29,7 +29,7 @@ all-tests: test test-poly
 example: $(BIN)/app
 	$(BIN)/app
 
-$(BIN)/app: $(SRCS) examples/app.sml $(EX_MLB) | $(BIN)
+$(BIN)/app: $(SRCS) examples/demo.sml $(EX_MLB) | $(BIN)
 	$(MLTON) -output $@ $(EX_MLB)
 
 $(BIN):

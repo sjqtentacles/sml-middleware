@@ -1,4 +1,4 @@
-(* examples/app.sml -- a tiny middleware-stacked app over hand-built requests. *)
+(* examples/demo.sml -- a tiny middleware-stacked app over hand-built requests. *)
 
 val files =
   [ ("/", ("text/html", "<h1>Welcome</h1>"))
