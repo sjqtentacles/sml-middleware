@@ -41,6 +41,18 @@ struct
       val _ = logged (req "POST" "/b" "x")
       val () = checkStringList "log lines"
         (["GET /a 200", "POST /b 200"], !sink)
+      val sink = ref ([] : string list)
+      val withRaised = Middleware.logToWith sink
+                         { ok = fn (rq, rs) => #target rq ^ " " ^ Int.toString (#status rs)
+                         , raised = fn (rq, e) => #target rq ^ " raised " ^ exnName e }
+      fun guardedLog h = Middleware.compose
+                           [Middleware.catchErrors (fn _ => Http.text 500 "e"), withRaised] h
+      val () = checkInt "logToWith re-raises to catchErrors"
+        (500, #status (guardedLog boom (req "GET" "/x" "")))
+      val () = checkInt "logToWith passes the response through"
+        (200, #status (guardedLog ok (req "GET" "/y" "")))
+      val () = checkStringList "logToWith logs raising and normal requests"
+        (["/x raised Boom", "/y 200"], !sink)
 
       (* ---- addHeader ---- *)
       val () = section "addHeader"
@@ -48,6 +60,19 @@ struct
       val res = withHdr (req "GET" "/" "")
       val () = checkBool "header added"
         (true, Headers.get (#headers res) "x-frame-options" = SOME "DENY")
+      val cookie : Middleware.handler = fn _ =>
+        Http.response 200
+          (Headers.fromList [("Set-Cookie", "sid=1"), ("Vary", "Accept"), ("set-cookie", "a=b")]) ""
+      fun hdrs mw name = Headers.getAll (#headers (mw cookie (req "GET" "/" ""))) name
+      val () = checkStringList "addHeader keeps existing fields"
+        (["sid=1", "a=b", "theme=dark"],
+         hdrs (Middleware.addHeader "Set-Cookie" "theme=dark") "Set-Cookie")
+      val () = checkStringList "addHeader leaves other fields alone"
+        (["Accept"], hdrs (Middleware.addHeader "Set-Cookie" "theme=dark") "Vary")
+      val () = checkStringList "setHeader replaces every field of the name"
+        (["theme=dark"], hdrs (Middleware.setHeader "SET-COOKIE" "theme=dark") "Set-Cookie")
+      val () = checkStringList "setHeader adds when absent"
+        (["DENY"], hdrs (Middleware.setHeader "X-Frame-Options" "DENY") "x-frame-options")
 
       (* ---- static ---- *)
       val () = section "static"
@@ -71,6 +96,23 @@ struct
       val r5 = served (req "HEAD" "/index.html" "")
       val () = checkInt "HEAD status" (200, #status r5)
       val () = checkString "HEAD has empty body" ("", #body r5)
+      val encoded = Middleware.static
+        [ ("/my file.txt", ("text/plain", "space")), ("/index.html", ("text/html", "home"))
+        , ("/a%2Fb", ("text/plain", "slash")), ("/raw%20key", ("text/plain", "raw"))
+        , ("/100%", ("text/plain", "percent")), ("/pub/*", ("text/plain", "pub")) ] fallback
+      fun body t = #body (encoded (req "GET" t ""))
+      val () = checkString "encoded space matches" ("space", body "/my%20file.txt")
+      val () = checkString "encoded dot matches" ("home", body "/index%2Ehtml")
+      val () = checkString "query is still ignored" ("home", body "/index%2ehtml?v=1")
+      val () = checkString "dot segments removed" ("home", body "/x/.././index.html")
+      val () = checkString "encoded dot segments removed" ("home", body "/x/%2e%2E/index.html")
+      val () = checkString "dot segments cannot stay under a glob"
+        ("home", body "/pub/../index.html")
+      val () = checkString "encoded slash is not a separator" ("slash", body "/a%2fb")
+      val () = checkString "slash does not match encoded slash" ("not found", body "/a/b")
+      val () = checkString "decoded only once" ("not found", body "/my%2520file.txt")
+      val () = checkString "malformed percent is literal" ("percent", body "/100%")
+      val () = checkString "key written percent-encoded still matches" ("raw", body "/raw%20key")
 
       (* ---- compose ordering ---- *)
       val () = section "compose"
