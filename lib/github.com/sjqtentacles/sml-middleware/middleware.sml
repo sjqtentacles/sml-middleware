@@ -44,8 +44,8 @@ struct
       , body = #body res }
     end
 
-  fun addHeader name value = mapHeaders (fn hs => Headers.add hs name value)
-  fun setHeader name value = mapHeaders (fn hs => Headers.set hs name value)
+  fun addHeader name value = mapHeaders (fn hs => Headers.set hs name value)
+  fun appendHeader name value = mapHeaders (fn hs => Headers.add hs name value)
 
   fun reqPath (req : request) = #path (Http.targetUri req)
 
@@ -83,9 +83,14 @@ struct
         let
           val raw = reqPath req
           val path = removeDots (decodePath raw)
+          (* a key written percent-encoded is compared with the path as sent *)
+          fun matches key =
+            key = path orelse key = raw orelse Glob.matchString key path
+            orelse (Char.contains key #"%"
+                    andalso Glob.matchString key (removeDots raw))
           fun find [] = NONE
             | find ((key, payload) :: rest) =
-                if key = path orelse key = raw orelse Glob.matchString key path
+                if matches key
                 then SOME payload
                 else find rest
         in

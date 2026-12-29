@@ -64,15 +64,15 @@ struct
         Http.response 200
           (Headers.fromList [("Set-Cookie", "sid=1"), ("Vary", "Accept"), ("set-cookie", "a=b")]) ""
       fun hdrs mw name = Headers.getAll (#headers (mw cookie (req "GET" "/" ""))) name
-      val () = checkStringList "addHeader keeps existing fields"
+      val () = checkStringList "appendHeader keeps existing fields"
         (["sid=1", "a=b", "theme=dark"],
-         hdrs (Middleware.addHeader "Set-Cookie" "theme=dark") "Set-Cookie")
-      val () = checkStringList "addHeader leaves other fields alone"
-        (["Accept"], hdrs (Middleware.addHeader "Set-Cookie" "theme=dark") "Vary")
-      val () = checkStringList "setHeader replaces every field of the name"
-        (["theme=dark"], hdrs (Middleware.setHeader "SET-COOKIE" "theme=dark") "Set-Cookie")
-      val () = checkStringList "setHeader adds when absent"
-        (["DENY"], hdrs (Middleware.setHeader "X-Frame-Options" "DENY") "x-frame-options")
+         hdrs (Middleware.appendHeader "Set-Cookie" "theme=dark") "Set-Cookie")
+      val () = checkStringList "appendHeader leaves other fields alone"
+        (["Accept"], hdrs (Middleware.appendHeader "Set-Cookie" "theme=dark") "Vary")
+      val () = checkStringList "addHeader replaces every field of the name"
+        (["theme=dark"], hdrs (Middleware.addHeader "SET-COOKIE" "theme=dark") "Set-Cookie")
+      val () = checkStringList "appendHeader adds when absent"
+        (["DENY"], hdrs (Middleware.appendHeader "X-Frame-Options" "DENY") "x-frame-options")
 
       (* ---- static ---- *)
       val () = section "static"
@@ -113,6 +113,15 @@ struct
       val () = checkString "decoded only once" ("not found", body "/my%2520file.txt")
       val () = checkString "malformed percent is literal" ("percent", body "/100%")
       val () = checkString "key written percent-encoded still matches" ("raw", body "/raw%20key")
+      val encodedGlob = Middleware.static
+        [ ("/my%20dir/*", ("text/plain", "dir")), ("/a%2fb/*", ("text/plain", "lower")) ] fallback
+      fun body t = #body (encodedGlob (req "GET" t ""))
+      val () = checkString "pattern written percent-encoded still matches"
+        ("dir", body "/my%20dir/a.txt")
+      val () = checkString "percent-encoded pattern after dot segments"
+        ("dir", body "/x/../my%20dir/a.txt")
+      val () = checkString "pattern with a lower-case %2f still matches"
+        ("lower", body "/a%2fb/c")
 
       (* ---- compose ordering ---- *)
       val () = section "compose"

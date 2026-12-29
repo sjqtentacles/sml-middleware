@@ -39,19 +39,20 @@ sig
                   -> { ok : request * response -> string
                      , raised : request * exn -> string } -> middleware
 
-  (* Add a fixed response header to every response, keeping any fields of that
-     name already there (as Set-Cookie and Vary need). *)
+  (* Put a fixed response header on every response, replacing all fields of that
+     name already there. For Set-Cookie or Vary use `appendHeader`. *)
   val addHeader : string -> string -> middleware
 
-  (* Set a fixed response header on every response, replacing all fields of that
-     name. *)
-  val setHeader : string -> string -> middleware
+  (* Like `addHeader`, but keep any fields of that name already there (as
+     Set-Cookie and Vary need). *)
+  val appendHeader : string -> string -> middleware
 
   (* Serve files from an in-memory map of (path, (contentType, body)). If the
      request method is GET/HEAD and its path matches an entry (exact match, or
      a glob pattern key), respond with it; otherwise fall through to the inner
      handler. The path is percent-decoded and its dot segments are removed before
      matching, so keys are written decoded ("/my file.txt"); an encoded slash
-     stays "%2F". A key equal to the path as sent also matches. *)
+     stays "%2F". Keys written percent-encoded, patterns included, match the path
+     as sent. *)
   val static : (string * (string * string)) list -> middleware
 end

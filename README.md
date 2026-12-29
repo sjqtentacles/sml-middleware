@@ -19,15 +19,15 @@ in-memory map, not the OS. Dual-compiler: **MLton + Poly/ML**.
   to format.
 - **`logToWith`** — like `logTo`, with a second formatter for requests whose
   handler raises (the exception is re-raised).
-- **`addHeader`** — add a response header to every response, keeping existing
-  fields of that name (e.g. `Set-Cookie`, `Vary`).
-- **`setHeader`** — set a response header on every response, replacing existing
+- **`addHeader`** — set a response header on every response, replacing existing
   fields of that name (e.g. security headers).
+- **`appendHeader`** — add a response header to every response, keeping existing
+  fields of that name (e.g. `Set-Cookie`, `Vary`).
 - **`static`** — serve `GET`/`HEAD` from an in-memory file map; keys match by
   exact path or [sml-glob](https://github.com/sjqtentacles/sml-glob) pattern,
   otherwise the request falls through to the inner handler. The request path is
   percent-decoded (an encoded slash stays `%2F`) and its dot segments are removed
-  before matching.
+  before matching. Keys written percent-encoded match the path as sent.
 
 ## API
 
@@ -42,7 +42,7 @@ val logTo       : string list ref -> (Http.request * Http.response -> string) ->
 val logToWith   : string list ref -> { ok : Http.request * Http.response -> string,
                                        raised : Http.request * exn -> string } -> middleware
 val addHeader   : string -> string -> middleware
-val setHeader   : string -> string -> middleware
+val appendHeader : string -> string -> middleware
 val static      : (string * (string * string)) list -> middleware
 ```
 
@@ -75,7 +75,7 @@ make test-poly   # Poly/ML
 make all-tests   # both
 ```
 
-**38 deterministic checks**, identical under MLton and Poly/ML.
+**41 deterministic checks**, identical under MLton and Poly/ML.
 
 ## Installation
 
@@ -97,7 +97,7 @@ lib/github.com/sjqtentacles/sml-middleware/
   middleware.sig  middleware.sml
   sources.mlb     sml-middleware.mlb
 examples/app.sml                       stacked example app
-test/                                  Harness suite (38 checks)
+test/                                  Harness suite (41 checks)
 ```
 
 ## License
