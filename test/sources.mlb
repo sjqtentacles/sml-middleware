@@ -4,5 +4,6 @@ $(SML_LIB)/basis/basis.mlb
 
 harness.sml
 test.sml
+test_features.sml
 entry.sml
 main.sml
